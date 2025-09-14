@@ -170,48 +170,26 @@ class BacktestingEngine:
             self.output(_("起始日期必须小于结束日期"))
             return
 
+        self.output(_(f"start date:{self.start} end date:{self.end}"))
         self.history_data.clear()       # Clear previously loaded history data
 
-        # Load 30 days of data each time and allow for progress update
-        total_days: int = (self.end - self.start).days
-        progress_days: int = max(int(total_days / 10), 1)
-        progress_delta: timedelta = timedelta(days=progress_days)
-        interval_delta: timedelta = INTERVAL_DELTA_MAP[self.interval]
-
-        start: datetime = self.start
-        end: datetime = self.start + progress_delta
-        progress: float = 0
-
-        while start < self.end:
-            progress_bar: str = "#" * int(progress * 10 + 1)
-            self.output(_("加载进度：{} [{:.0%}]").format(progress_bar, progress))
-
-            end = min(end, self.end)  # Make sure end time stays within set range
-
-            if self.mode == BacktestingMode.BAR:
-                data: list[BarData] = load_bar_data(
-                    self.symbol,
-                    self.exchange,
-                    self.interval,
-                    start,
-                    end
-                )
-            else:
-                data = load_tick_data(
-                    self.symbol,
-                    self.exchange,
-                    start,
-                    end
-                )
-
-            self.history_data.extend(data)
-
-            progress += progress_days / total_days
-            progress = min(progress, 1)
-
-            start = end + interval_delta
-            end += progress_delta
-
+        if self.mode == BacktestingMode.BAR:
+            bardata: list[BarData] = load_bar_data(
+                self.symbol,
+                self.exchange,
+                self.interval,
+                self.start,
+                self.end
+            )
+            self.history_data.extend(bardata)
+        else:
+            tickdata: list[TickData]= load_tick_data(
+                self.symbol,
+                self.exchange,
+                self.start,
+                self.end
+            )
+            self.history_data.extend(tickdata)
         self.output(_("历史数据加载完成，数据量：{}").format(len(self.history_data)))
 
     def run_backtesting(self) -> None:
